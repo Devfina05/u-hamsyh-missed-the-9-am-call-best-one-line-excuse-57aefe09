@@ -1,29 +1,34 @@
 #!/usr/bin/env python3
-"""Waiting in Last Tuesday's Link — entry for make.fun's Missed the 9 AM Call bounty.
+"""Waiting in Last Tuesday's Link — one-line excuse entry.
 
-Writes one excuse line to /output/entry.txt (or
-$MAKEFUN_OUTPUT_DIR/entry.txt when set), validating the gate first:
-UTF-8 text, 1-120 characters, not only whitespace, single line.
+Writes the excuse to /output/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt
+when set): the apology, plus the image of waiting — awake and dressed —
+in last Tuesday's meeting link. The line is validated against the gate
+(UTF-8, 1-120 characters, single line, not only whitespace) before any
+bytes are written, so a bad edit fails loudly instead of shipping.
 """
+
 import os
 import sys
+from pathlib import Path
 
 TITLE = "Waiting in Last Tuesday's Link"
 
-# The joke is preparedness in the wrong place: awake and dressed,
-# but faithfully waiting in an old meeting link.
-_FIRST_HALF = (
-    "Sorry I missed the 9 AM call \u2014 awake, dressed, and confidently "
-)
-_SECOND_HALF = (
+EXCUSE = (
+    "Sorry I missed the 9 AM call — awake, dressed, and confidently "
     "waiting in last Tuesday's link like it owed me money."
 )
 
-ENTRY = _FIRST_HALF + _SECOND_HALF
+__all__ = ["EXCUSE", "TITLE", "excuse", "main", "output_path", "validate"]
 
 
-def validate(text):
-    """Raise ValueError unless text passes the entry gate."""
+def excuse() -> str:
+    """Return the excuse text, without a trailing newline."""
+    return EXCUSE
+
+
+def validate(text: str) -> str:
+    """Return ``text`` if it passes the entry gate, else raise ValueError."""
     if not isinstance(text, str):
         raise ValueError("entry must be text")
     text.encode("utf-8")  # raises if not encodable as UTF-8
@@ -36,23 +41,27 @@ def validate(text):
     return text
 
 
-def output_path():
+def output_path() -> Path:
+    """Where the entry file goes: $MAKEFUN_OUTPUT_DIR, else /output."""
     base = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    return os.path.join(base, "entry.txt")
+    return Path(base) / "entry.txt"
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
+    """Validate the excuse, then write it (or only verify, with --verify).
+
+    The file is written as explicit UTF-8 bytes ending in a single
+    newline, so the output is byte-identical on every platform and run.
+    """
     argv = list(sys.argv[1:] if argv is None else argv)
-    entry = validate(ENTRY)
+    entry = validate(excuse())
     if "--verify" in argv:
-        # Gate check plus a byte-exact round-trip through UTF-8.
         assert entry.encode("utf-8").decode("utf-8") == entry
         print(f"{TITLE}: OK ({len(entry)} characters)")
         return 0
     path = output_path()
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(entry + "\n")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(entry.encode("utf-8") + b"\n")
     return 0
 
 
